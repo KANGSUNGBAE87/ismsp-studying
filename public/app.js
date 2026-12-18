@@ -95,11 +95,20 @@ async function init() {
 async function mountBanner() {
   const slot = document.querySelector("#ad-banner");
   if (!slot) return;
+  const hideSlot = () => {
+    slot.hidden = true;
+    slot.innerHTML = "";
+    document.body.classList.add("no-ad-banner");
+  };
   slot.hidden = false;
-  const attached = await ads.mountBanner(AD_PLACEMENTS.banner, slot);
-  if (!attached) {
+  document.body.classList.remove("no-ad-banner");
+  const status = await ads.mountBanner(AD_PLACEMENTS.banner, slot, { onUnavailable: hideSlot });
+  if (status === "stub") {
     // Web/preview fallback: placeholder slot (real banner mounts in Apps in Toss).
     slot.innerHTML = `<span class="ad-banner-label">${t(state.locale, "adBannerLabel")}</span>`;
+  } else if (status !== "attached") {
+    // Ad unavailable (restricted, unsupported, init failed): hide the empty slot.
+    hideSlot();
   }
 }
 
@@ -135,7 +144,9 @@ async function startWrongNote() {
     seed = active.seed;
   } else {
     const result = await ads.showRewarded(AD_PLACEMENTS.wrongNoteUnlock);
-    if (!result?.rewarded) {
+    // Ad errors (no inventory, restricted placement, unsupported) never block the
+    // feature; only a user who closes the ad before the reward is asked to retry.
+    if (!result?.rewarded && !result?.error) {
       window.alert(t(state.locale, "adNotWatched"));
       return;
     }
@@ -213,7 +224,9 @@ async function startWrongList() {
   const active = platform.storage.get("wlActive", null);
   if (!(active && active.completed === false)) {
     const result = await ads.showRewarded(AD_PLACEMENTS.wrongListUnlock);
-    if (!result?.rewarded) {
+    // Ad errors (no inventory, restricted placement, unsupported) never block the
+    // feature; only a user who closes the ad before the reward is asked to retry.
+    if (!result?.rewarded && !result?.error) {
       window.alert(t(state.locale, "adNotWatched"));
       return;
     }
@@ -831,7 +844,9 @@ function wireQuizEvents() {
     }
     button.disabled = true;
     const result = await ads.showRewarded(AD_PLACEMENTS.moreSession);
-    if (!result?.rewarded) {
+    // Ad errors (no inventory, restricted placement, unsupported) never block the
+    // feature; only a user who closes the ad before the reward is asked to retry.
+    if (!result?.rewarded && !result?.error) {
       window.alert(t(state.locale, "adNotWatched"));
       if (button) button.disabled = false;
       return;

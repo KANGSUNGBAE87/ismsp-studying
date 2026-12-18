@@ -868,6 +868,15 @@ body {
   z-index: 50;
 }
 
+.ad-banner[hidden] {
+  display: none;
+}
+
+/* Banner unavailable (restricted / no fill / unsupported): drop the reserved space. */
+body.no-ad-banner {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .ad-banner-label {
   font-size: 0.72rem;
   letter-spacing: 0.14em;
